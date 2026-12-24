@@ -260,6 +260,18 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _timesReadMeta = const VerificationMeta(
+    'timesRead',
+  );
+  @override
+  late final GeneratedColumn<int> timesRead = GeneratedColumn<int>(
+    'times_read',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -285,6 +297,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     addedAt,
     lastOpenedAt,
     finishedAt,
+    timesRead,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -448,6 +461,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         finishedAt.isAcceptableOrUnknown(data['finished_at']!, _finishedAtMeta),
       );
     }
+    if (data.containsKey('times_read')) {
+      context.handle(
+        _timesReadMeta,
+        timesRead.isAcceptableOrUnknown(data['times_read']!, _timesReadMeta),
+      );
+    }
     return context;
   }
 
@@ -551,6 +570,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}finished_at'],
       ),
+      timesRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}times_read'],
+      )!,
     );
   }
 
@@ -569,31 +592,26 @@ class Book extends DataClass implements Insertable<Book> {
   final String author;
   final String? description;
   final int? year;
-
   final String genres;
   final String? language;
   final String? seriesName;
   final double? seriesIndex;
-
   final String? workKey;
-
   final String format;
-
   final String fileName;
   final String fileHash;
   final int fileSize;
   final String? coverFile;
-
   final int pageCount;
-
   final double progress;
-
   final String? position;
   final ReadingStatus status;
   final bool favorite;
   final DateTime addedAt;
   final DateTime? lastOpenedAt;
   final DateTime? finishedAt;
+
+  final int timesRead;
   const Book({
     required this.id,
     required this.title,
@@ -618,6 +636,7 @@ class Book extends DataClass implements Insertable<Book> {
     required this.addedAt,
     this.lastOpenedAt,
     this.finishedAt,
+    required this.timesRead,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -667,6 +686,7 @@ class Book extends DataClass implements Insertable<Book> {
     if (!nullToAbsent || finishedAt != null) {
       map['finished_at'] = Variable<DateTime>(finishedAt);
     }
+    map['times_read'] = Variable<int>(timesRead);
     return map;
   }
 
@@ -713,6 +733,7 @@ class Book extends DataClass implements Insertable<Book> {
       finishedAt: finishedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(finishedAt),
+      timesRead: Value(timesRead),
     );
   }
 
@@ -747,6 +768,7 @@ class Book extends DataClass implements Insertable<Book> {
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
       lastOpenedAt: serializer.fromJson<DateTime?>(json['lastOpenedAt']),
       finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
+      timesRead: serializer.fromJson<int>(json['timesRead']),
     );
   }
   @override
@@ -778,6 +800,7 @@ class Book extends DataClass implements Insertable<Book> {
       'addedAt': serializer.toJson<DateTime>(addedAt),
       'lastOpenedAt': serializer.toJson<DateTime?>(lastOpenedAt),
       'finishedAt': serializer.toJson<DateTime?>(finishedAt),
+      'timesRead': serializer.toJson<int>(timesRead),
     };
   }
 
@@ -805,6 +828,7 @@ class Book extends DataClass implements Insertable<Book> {
     DateTime? addedAt,
     Value<DateTime?> lastOpenedAt = const Value.absent(),
     Value<DateTime?> finishedAt = const Value.absent(),
+    int? timesRead,
   }) => Book(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -829,6 +853,7 @@ class Book extends DataClass implements Insertable<Book> {
     addedAt: addedAt ?? this.addedAt,
     lastOpenedAt: lastOpenedAt.present ? lastOpenedAt.value : this.lastOpenedAt,
     finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+    timesRead: timesRead ?? this.timesRead,
   );
   Book copyWithCompanion(BooksCompanion data) {
     return Book(
@@ -865,6 +890,7 @@ class Book extends DataClass implements Insertable<Book> {
       finishedAt: data.finishedAt.present
           ? data.finishedAt.value
           : this.finishedAt,
+      timesRead: data.timesRead.present ? data.timesRead.value : this.timesRead,
     );
   }
 
@@ -893,7 +919,8 @@ class Book extends DataClass implements Insertable<Book> {
           ..write('favorite: $favorite, ')
           ..write('addedAt: $addedAt, ')
           ..write('lastOpenedAt: $lastOpenedAt, ')
-          ..write('finishedAt: $finishedAt')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('timesRead: $timesRead')
           ..write(')'))
         .toString();
   }
@@ -923,6 +950,7 @@ class Book extends DataClass implements Insertable<Book> {
     addedAt,
     lastOpenedAt,
     finishedAt,
+    timesRead,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -950,7 +978,8 @@ class Book extends DataClass implements Insertable<Book> {
           other.favorite == this.favorite &&
           other.addedAt == this.addedAt &&
           other.lastOpenedAt == this.lastOpenedAt &&
-          other.finishedAt == this.finishedAt);
+          other.finishedAt == this.finishedAt &&
+          other.timesRead == this.timesRead);
 }
 
 class BooksCompanion extends UpdateCompanion<Book> {
@@ -977,6 +1006,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
   final Value<DateTime> addedAt;
   final Value<DateTime?> lastOpenedAt;
   final Value<DateTime?> finishedAt;
+  final Value<int> timesRead;
   const BooksCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
@@ -1001,6 +1031,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.addedAt = const Value.absent(),
     this.lastOpenedAt = const Value.absent(),
     this.finishedAt = const Value.absent(),
+    this.timesRead = const Value.absent(),
   });
   BooksCompanion.insert({
     this.id = const Value.absent(),
@@ -1026,6 +1057,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     required DateTime addedAt,
     this.lastOpenedAt = const Value.absent(),
     this.finishedAt = const Value.absent(),
+    this.timesRead = const Value.absent(),
   }) : title = Value(title),
        format = Value(format),
        fileName = Value(fileName),
@@ -1056,6 +1088,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Expression<DateTime>? addedAt,
     Expression<DateTime>? lastOpenedAt,
     Expression<DateTime>? finishedAt,
+    Expression<int>? timesRead,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1081,6 +1114,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       if (addedAt != null) 'added_at': addedAt,
       if (lastOpenedAt != null) 'last_opened_at': lastOpenedAt,
       if (finishedAt != null) 'finished_at': finishedAt,
+      if (timesRead != null) 'times_read': timesRead,
     });
   }
 
@@ -1108,6 +1142,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Value<DateTime>? addedAt,
     Value<DateTime?>? lastOpenedAt,
     Value<DateTime?>? finishedAt,
+    Value<int>? timesRead,
   }) {
     return BooksCompanion(
       id: id ?? this.id,
@@ -1133,6 +1168,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       addedAt: addedAt ?? this.addedAt,
       lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
       finishedAt: finishedAt ?? this.finishedAt,
+      timesRead: timesRead ?? this.timesRead,
     );
   }
 
@@ -1210,6 +1246,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
     if (finishedAt.present) {
       map['finished_at'] = Variable<DateTime>(finishedAt.value);
     }
+    if (timesRead.present) {
+      map['times_read'] = Variable<int>(timesRead.value);
+    }
     return map;
   }
 
@@ -1238,7 +1277,8 @@ class BooksCompanion extends UpdateCompanion<Book> {
           ..write('favorite: $favorite, ')
           ..write('addedAt: $addedAt, ')
           ..write('lastOpenedAt: $lastOpenedAt, ')
-          ..write('finishedAt: $finishedAt')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('timesRead: $timesRead')
           ..write(')'))
         .toString();
   }
@@ -1956,7 +1996,6 @@ class $ReadingSessionsTable extends ReadingSessions
 
 class ReadingSession extends DataClass implements Insertable<ReadingSession> {
   final int id;
-
   final int bookId;
   final DateTime startedAt;
   final DateTime endedAt;
@@ -3193,6 +3232,7 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   required DateTime addedAt,
   Value<DateTime?> lastOpenedAt,
   Value<DateTime?> finishedAt,
+  Value<int> timesRead,
 });
 typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<int> id,
@@ -3218,6 +3258,7 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<DateTime> addedAt,
   Value<DateTime?> lastOpenedAt,
   Value<DateTime?> finishedAt,
+  Value<int> timesRead,
 });
 
 final class $$BooksTableReferences
@@ -3385,6 +3426,11 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<DateTime> get finishedAt => $composableBuilder(
     column: $table.finishedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timesRead => $composableBuilder(
+    column: $table.timesRead,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3562,6 +3608,11 @@ class $$BooksTableOrderingComposer
     column: $table.finishedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get timesRead => $composableBuilder(
+    column: $table.timesRead,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -3651,6 +3702,9 @@ class $$BooksTableAnnotationComposer
     column: $table.finishedAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get timesRead =>
+      $composableBuilder(column: $table.timesRead, builder: (column) => column);
 
   Expression<T> collectionEntriesRefs<T extends Object>(
     Expression<T> Function($$CollectionEntriesTableAnnotationComposer a) f,
@@ -3758,6 +3812,7 @@ class $$BooksTableTableManager
                 Value<DateTime> addedAt = const Value.absent(),
                 Value<DateTime?> lastOpenedAt = const Value.absent(),
                 Value<DateTime?> finishedAt = const Value.absent(),
+                Value<int> timesRead = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
                 title: title,
@@ -3782,6 +3837,7 @@ class $$BooksTableTableManager
                 addedAt: addedAt,
                 lastOpenedAt: lastOpenedAt,
                 finishedAt: finishedAt,
+                timesRead: timesRead,
               ),
           createCompanionCallback:
               ({
@@ -3808,6 +3864,7 @@ class $$BooksTableTableManager
                 required DateTime addedAt,
                 Value<DateTime?> lastOpenedAt = const Value.absent(),
                 Value<DateTime?> finishedAt = const Value.absent(),
+                Value<int> timesRead = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
                 title: title,
@@ -3832,6 +3889,7 @@ class $$BooksTableTableManager
                 addedAt: addedAt,
                 lastOpenedAt: lastOpenedAt,
                 finishedAt: finishedAt,
+                timesRead: timesRead,
               ),
           withReferenceMapper: (p0) => p0
               .map(
