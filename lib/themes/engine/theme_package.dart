@@ -3,6 +3,36 @@ import 'package:material_ui/material_ui.dart';
 
 enum ThemePattern { none, paper, stars, dunes, grid, leaves, embers, runes, crests }
 
+enum ThemeEffect { none, candles, serpent, moonFrost, blueFlame, phoenix, potions, relics, footprints }
+
+enum MotionLevel {
+  off('Off', 0, 0),
+  calm('Calm', 0.45, 0.6),
+  full('Full', 1, 1);
+
+  const MotionLevel(this.label, this.speed, this.density);
+
+  final String label;
+  final double speed;
+  final double density;
+
+  static MotionLevel byName(String? name) => values.where((m) => m.name == name).firstOrNull ?? full;
+}
+
+class MotionScope extends InheritedWidget {
+  const MotionScope({super.key, required this.level, required super.child});
+
+  final MotionLevel level;
+
+  static MotionLevel of(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return MotionLevel.off;
+    return context.dependOnInheritedWidgetOfExactType<MotionScope>()?.level ?? MotionLevel.full;
+  }
+
+  @override
+  bool updateShouldNotify(MotionScope oldWidget) => oldWidget.level != level;
+}
+
 enum Rarity {
   common('Common', Color(0xFF9E9E9E)),
   rare('Rare', Color(0xFF42A5F5)),
@@ -31,6 +61,7 @@ class ThemePackage {
     this.bodyFont = 'Inter',
     this.pattern = ThemePattern.none,
     this.patternColor,
+    this.effect = ThemeEffect.none,
     this.ornament = '❦',
     this.shelfColors = const [Color(0xFF8D6E63), Color(0xFF5D4037)],
     this.cardRadius = 14,
@@ -52,6 +83,7 @@ class ThemePackage {
   final String bodyFont;
   final ThemePattern pattern;
   final Color? patternColor;
+  final ThemeEffect effect;
   final String ornament;
   final List<Color> shelfColors;
   final double cardRadius;
