@@ -2,16 +2,108 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter/scheduler.dart';
+
+import 'theme_effects.dart';
 import 'theme_package.dart';
 
-class ThemedBackground extends StatelessWidget {
+abstract final class AmbientEffects {
+  static final suspended = ValueNotifier<int>(0);
+}
+
+class SuspendAmbientEffects extends StatefulWidget {
+  const SuspendAmbientEffects({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<SuspendAmbientEffects> createState() => _SuspendAmbientEffectsState();
+}
+
+class _SuspendAmbientEffectsState extends State<SuspendAmbientEffects> {
+  @override
+  void initState() {
+    super.initState();
+    AmbientEffects.suspended.value++;
+  }
+
+  @override
+  void dispose() {
+    AmbientEffects.suspended.value--;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class ThemedBackground extends StatefulWidget {
   const ThemedBackground({super.key, required this.theme, required this.child});
 
   final ThemePackage theme;
   final Widget child;
 
   @override
+  State<ThemedBackground> createState() => _ThemedBackgroundState();
+}
+
+class _ThemedBackgroundState extends State<ThemedBackground> with SingleTickerProviderStateMixin {
+  
+  static const _stillTime = 7.3;
+
+  final _time = ValueNotifier<double>(_stillTime);
+  Ticker? _ticker;
+  double _offset = _stillTime;
+  double _speed = 1;
+  MotionLevel _level = MotionLevel.full;
+
+  @override
+  void initState() {
+    super.initState();
+    AmbientEffects.suspended.addListener(_sync);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _level = MotionScope.of(context);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(ThemedBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final run = widget.theme.effect != ThemeEffect.none && _level != MotionLevel.off && AmbientEffects.suspended.value == 0;
+    final running = _ticker?.isActive ?? false;
+    if (running && (!run || _speed != _level.speed)) {
+      _ticker!.stop();
+      _offset = _time.value;
+    }
+    _speed = _level.speed;
+    if (run && !(_ticker?.isActive ?? false)) {
+      _ticker ??= createTicker(_tick);
+      _offset = _time.value;
+      _ticker!.start();
+    }
+  }
+
+  void _tick(Duration elapsed) => _time.value = _offset + elapsed.inMicroseconds / 1e6 * _speed;
+
+  @override
+  void dispose() {
+    AmbientEffects.suspended.removeListener(_sync);
+    _ticker?.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = widget.theme;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: theme.gradient),
@@ -25,7 +117,21 @@ class ThemedBackground extends StatelessWidget {
                 painter: PatternPainter(theme.pattern, theme.patternColor ?? theme.primary),
               ),
             ),
-          child,
+          if (theme.effect != ThemeEffect.none)
+            IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  isComplex: true,
+                  willChange: _level != MotionLevel.off,
+                  painter: EffectPainter(
+                    effect: theme.effect,
+                    time: _time,
+                    density: _level == MotionLevel.off ? MotionLevel.calm.density : _level.density,
+                  ),
+                ),
+              ),
+            ),
+          widget.child,
         ],
       ),
     );
