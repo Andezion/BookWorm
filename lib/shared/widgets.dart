@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -190,14 +191,7 @@ class FramedAvatar extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          if (hasFrame)
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: SweepGradient(colors: [...frame.colors, frame.colors.first]),
-                boxShadow: [BoxShadow(color: frame.colors.first.withValues(alpha: 0.5), blurRadius: size * 0.12)],
-              ),
-            ),
+          if (hasFrame) _FrameRing(frame: frame, size: size),
           inner,
           if (frame.badge != null)
             Positioned(
@@ -211,6 +205,77 @@ class FramedAvatar extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _FrameRing extends StatefulWidget {
+  const _FrameRing({required this.frame, required this.size});
+
+  final AvatarFrame frame;
+  final double size;
+
+  @override
+  State<_FrameRing> createState() => _FrameRingState();
+}
+
+class _FrameRingState extends State<_FrameRing> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+
+  bool get _fancy => widget.frame.rarity.index >= Rarity.epic.index;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_FrameRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final animate = _fancy && MotionScope.of(context) != MotionLevel.off;
+    if (animate && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!animate && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = widget.frame.colors;
+    final size = widget.size;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (_, _) {
+        final v = _controller.value;
+        final pulse = _fancy ? 0.5 + 0.5 * math.sin(v * math.pi * 4) : 0.0;
+        return Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: SweepGradient(
+              colors: [...colors, colors.first],
+              transform: GradientRotation(v * math.pi * 2),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: colors.first.withValues(alpha: 0.45 + 0.25 * pulse),
+                blurRadius: size * (0.12 + 0.08 * pulse),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
