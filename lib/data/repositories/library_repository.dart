@@ -38,14 +38,48 @@ class LibraryRepository {
     );
   }
 
-  Future<void> setStatus(int id, ReadingStatus status) => updateBook(
+  Future<void> markFinished(int id) async {
+    final book = await getBook(id);
+    if (book == null || book.status == ReadingStatus.finished) return;
+    await updateBook(
+      id,
+      BooksCompanion(
+        status: const Value(ReadingStatus.finished),
+        finishedAt: Value(DateTime.now()),
+        progress: const Value(1.0),
+        timesRead: Value(book.timesRead + 1),
+      ),
+    );
+  }
+
+  Future<void> markUnread(int id) async {
+    final book = await getBook(id);
+    if (book == null) return;
+    final wasFinished = book.status == ReadingStatus.finished;
+    final times = wasFinished ? (book.timesRead - 1).clamp(0, 1 << 30) : book.timesRead;
+    await updateBook(
+      id,
+      BooksCompanion(
+        status: Value(times > 0 ? ReadingStatus.reading : ReadingStatus.notStarted),
+        finishedAt: times > 0 ? const Value.absent() : const Value(null),
+        progress: const Value(0),
+        position: const Value(null),
+        timesRead: Value(times),
+      ),
+    );
+  }
+
+  Future<void> restart(int id) => updateBook(
     id,
-    BooksCompanion(
-      status: Value(status),
-      finishedAt: Value(status == ReadingStatus.finished ? DateTime.now() : null),
-      progress: status == ReadingStatus.finished ? const Value(1.0) : const Value.absent(),
+    const BooksCompanion(
+      status: Value(ReadingStatus.reading),
+      progress: Value(0),
+      position: Value(null),
     ),
   );
+
+  Future<void> setWorkKey(Iterable<int> ids, String key) =>
+      (db.update(db.books)..where((b) => b.id.isIn(ids))).write(BooksCompanion(workKey: Value(key)));
 
   Stream<List<BookCollection>> watchCollections() =>
       (db.select(db.bookCollections)..orderBy([(c) => OrderingTerm.asc(c.name)])).watch();
