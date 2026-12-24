@@ -62,11 +62,13 @@ Future<void> runBookAction(BuildContext context, ProviderContainer container, Bo
     case 'favorite':
       await repo.updateBook(book.id, BooksCompanion(favorite: Value(!book.favorite)));
     case 'finish':
-      await repo.setStatus(book.id, ReadingStatus.finished);
+      await repo.markFinished(book.id);
       await container.read(achievementServiceProvider).check();
     case 'unfinish':
-      await repo.setStatus(book.id, ReadingStatus.notStarted);
-      await repo.updateBook(book.id, const BooksCompanion(progress: Value(0), position: Value(null)));
+      await repo.markUnread(book.id);
+    case 'restart':
+      await repo.restart(book.id);
+      if (context.mounted) await context.push('/read/${book.id}');
     case 'collections':
       await showModalBottomSheet<void>(
         context: context,
@@ -162,10 +164,12 @@ class _BookActionsSheet extends ConsumerWidget {
               book.favorite ? 'Remove from favourites' : 'Add to favourites',
               'favorite',
             ),
+            if (book.progress > 0 || book.status == ReadingStatus.finished)
+              item(Icons.restart_alt, book.status == ReadingStatus.finished ? 'Read again from the start' : 'Start over', 'restart'),
             if (book.status != ReadingStatus.finished)
               item(Icons.check_circle_outline, 'Mark as finished', 'finish')
             else
-              item(Icons.replay, 'Mark as unread', 'unfinish'),
+              item(Icons.undo, 'Mark as unread', 'unfinish'),
             item(Icons.collections_bookmark_outlined, 'Collections…', 'collections'),
             const Divider(height: 1),
             item(Icons.delete_outline, 'Delete from library', 'delete', color: t.colorScheme.error),
