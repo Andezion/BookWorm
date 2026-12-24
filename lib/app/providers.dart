@@ -122,7 +122,12 @@ final profileThemeProvider = Provider<ThemePackage>((ref) {
   return ref.watch(appThemeProvider);
 });
 
-final typographyProvider = Provider<TypographyPack?>((ref) {
+final motionProvider = Provider<MotionLevel>((ref) {
+  final profile = ref.watch(profileProvider).value ?? const ProfileSettings();
+  return MotionLevel.byName(profile.motion);
+});
+
+final typographyProvider =Provider<TypographyPack?>((ref) {
   final profile = ref.watch(profileProvider).value ?? const ProfileSettings();
   final id = profile.typographyId;
   if (id == null || !ref.watch(unlocksProvider).typography(id)) return null;
