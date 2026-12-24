@@ -12,13 +12,17 @@ List<String> splitGenres(String genres) =>
 List<String> splitAuthors(String author) =>
     author.split(RegExp(r',|;| & ')).map((a) => a.trim()).where((a) => a.isNotEmpty).toList();
 
+String workOf(Book b) => b.workKey ?? 'book:${b.id}';
+
+bool hasBeenRead(Book b) => b.status == ReadingStatus.finished || b.timesRead > 0;
+
 class SeriesProgress {
   SeriesProgress(this.name, this.books);
 
   final String name;
   final List<Book> books;
 
-  int get finished => books.where((b) => b.status == ReadingStatus.finished).length;
+  int get finished => books.where(hasBeenRead).length;
   double get fraction => books.isEmpty ? 0 : finished / books.length;
   String get author => books.map((b) => b.author).firstWhereOrNull((a) => a.isNotEmpty) ?? '';
 }
@@ -30,8 +34,21 @@ class ReadingStats {
   final List<ReadingSession> sessions;
   final DateTime now;
 
-  late final List<Book> finishedBooks =
-      books.where((b) => b.status == ReadingStatus.finished).sortedBy((b) => b.finishedAt ?? b.addedAt);
+  late final List<Book> finishedEditions = books.where(hasBeenRead).sortedBy((b) => b.finishedAt ?? b.addedAt);
+
+  late final List<Book> finishedBooks = [
+    for (final group in groupBy(finishedEditions, workOf).values) group.first,
+  ].sortedBy((b) => b.finishedAt ?? b.addedAt);
+
+  late final Map<String, int> timesReadByWork = {
+    for (final e in groupBy(books, workOf).entries)
+      e.key: e.value.fold(0, (a, b) => a + math.max(b.timesRead, b.status == ReadingStatus.finished ? 1 : 0)),
+  };
+
+  int worksReadInLanguages(int languages) => groupBy(finishedEditions.where((b) => b.language != null), workOf)
+      .values
+      .where((g) => g.map((b) => b.language).toSet().length >= languages)
+      .length;
 
   late final int totalPages = sessions.fold(0, (s, x) => s + x.pagesRead);
   late final int totalSeconds = sessions.fold(0, (s, x) => s + x.durationSeconds);
