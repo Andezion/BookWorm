@@ -179,12 +179,9 @@ class _BooksTab extends ConsumerWidget {
     if (all.isLoading) return const Center(child: CircularProgressIndicator());
     if ((all.value ?? []).isEmpty) return const _EmptyLibrary();
 
-    final reading = (all.value ?? [])
-        .where((b) => b.status == ReadingStatus.reading)
-        .sortedBy((b) => b.lastOpenedAt ?? b.addedAt)
-        .reversed
-        .take(10)
-        .toList();
+    final reading = onePerWork(
+      (all.value ?? []).where((b) => b.status == ReadingStatus.reading).sortedBy((b) => b.lastOpenedAt ?? b.addedAt).reversed.toList(),
+    ).take(10).toList();
     final showContinue = reading.isNotEmpty && filter.activeCount == 0 && filter.query.isEmpty;
 
     return CustomScrollView(
@@ -318,6 +315,7 @@ class _GridItem extends StatelessWidget {
                     Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.labelLarge),
                     if (book.author.isNotEmpty)
                       Text(book.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                    WorkBadges(book: book),
                   ],
                 ),
               ),
@@ -360,6 +358,7 @@ class BookListTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
+          WorkBadges(book: book),
           if (book.progress > 0 && book.status != ReadingStatus.finished)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -372,6 +371,49 @@ class BookListTile extends StatelessWidget {
           : book.favorite
           ? const Icon(Icons.favorite, color: Colors.redAccent, size: 18)
           : null,
+    );
+  }
+}
+
+class WorkBadges extends ConsumerWidget {
+  const WorkBadges({super.key, required this.book});
+
+  final Book book;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final editions = ref.watch(editionsByWorkProvider)[workOf(book)] ?? [book];
+    final timesRead = ref.watch(statsProvider).timesReadByWork[workOf(book)] ?? 0;
+    final languages = editions.map((b) => b.language).nonNulls.toSet().map((l) => l.toUpperCase()).toList()..sort();
+    final multi = editions.length > 1;
+    if (!multi && timesRead < 2) return const SizedBox.shrink();
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.primary);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (multi)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.translate, size: 12, color: style?.color),
+                const SizedBox(width: 3),
+                Text(languages.length > 1 ? languages.join('·') : '${editions.length}', style: style),
+              ],
+            ),
+          if (timesRead >= 2)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.replay, size: 12, color: style?.color),
+                const SizedBox(width: 2),
+                Text('×$timesRead', style: style),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
