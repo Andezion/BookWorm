@@ -50,7 +50,7 @@ void main() {
     expect(dune.seriesName, 'Dune');
     expect(dune.language, 'en');
     expect(dune.pageCount, greaterThan(0));
-    expect(dune.workKey, 'series:dune#1.0');
+    expect(dune.workKey, 'known:dune#1', reason: 'recognised as a known work on import');
     expect(storage.bookFile(dune.fileName).existsSync(), isTrue);
 
     final cached = await storage.loadDocument(dune.fileHash, dune.fileName, BookFormat.epub);
@@ -78,10 +78,51 @@ void main() {
     await service.importFile(await SampleBooks.write(tmp, 'notes.txt', utf8.encode(SampleBooks.txt)), report);
     final book = (await library.allBooks()).single;
     await library.saveProgress(book.id, progress: 0.42, position: '{"c":1,"o":10}');
-    await library.setStatus(book.id, ReadingStatus.finished);
+    await library.markFinished(book.id);
     final updated = (await library.getBook(book.id))!;
     expect(updated.progress, 1.0);
     expect(updated.position, '{"c":1,"o":10}');
     expect(updated.finishedAt, isNotNull);
+    expect(updated.timesRead, 1);
+  });
+
+  test('re-reading counts every completed reading', () async {
+    final report = ImportReport();
+    await service.importFile(await SampleBooks.write(tmp, 'notes.txt', utf8.encode(SampleBooks.txt)), report);
+    final id = (await library.allBooks()).single.id;
+
+    await library.markFinished(id);
+    await library.markFinished(id); 
+    await library.restart(id);
+    var book = (await library.getBook(id))!;
+    expect(book.status, ReadingStatus.reading);
+    expect(book.progress, 0);
+    expect(book.position, isNull);
+    expect(book.timesRead, 1, reason: 'starting over keeps the counter');
+    expect(book.finishedAt, isNotNull);
+
+    await library.markFinished(id);
+    expect((await library.getBook(id))!.timesRead, 2);
+
+    await library.markUnread(id);
+    book = (await library.getBook(id))!;
+    expect(book.timesRead, 1);
+    expect(book.status, ReadingStatus.reading);
+  });
+
+  test('known books are recognised on import in any language', () async {
+    final report = ImportReport();
+    await service.importFile(
+      await SampleBooks.write(tmp, 'Гаррі Поттер і філософський камінь.txt', utf8.encode(SampleBooks.txt)),
+      report,
+    );
+    await service.importFile(
+      await SampleBooks.write(tmp, 'Harry Potter and the Philosopher’s Stone.txt', utf8.encode('${SampleBooks.txt}\nEnglish edition.')),
+      report,
+    );
+    final books = await library.allBooks();
+    expect(books, hasLength(2));
+    expect(books.map((b) => b.workKey).toSet(), {'known:wizard#1'}, reason: 'both editions are one work');
+    expect(report.addedIds, hasLength(2));
   });
 }
