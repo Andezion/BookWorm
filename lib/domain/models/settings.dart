@@ -9,7 +9,10 @@ class ProfileSettings {
     this.frameId = 'none',
     this.coverColor,
     this.coverTextColor,
+    this.motion = 'full',
   });
+
+  final String motion;
 
   final int? coverColor;
 
@@ -35,7 +38,9 @@ class ProfileSettings {
     String? frameId,
     int? Function()? coverColor,
     int? Function()? coverTextColor,
+    String? motion,
   }) => ProfileSettings(
+    motion: motion ?? this.motion,
     coverColor: coverColor != null ? coverColor() : this.coverColor,
     coverTextColor: coverTextColor != null ? coverTextColor() : this.coverTextColor,
     username: username ?? this.username,
@@ -57,6 +62,7 @@ class ProfileSettings {
     'frameId': frameId,
     'coverColor': coverColor,
     'coverTextColor': coverTextColor,
+    'motion': motion,
   };
 
   factory ProfileSettings.fromJson(Map<String, Object?> j) => ProfileSettings(
@@ -69,6 +75,7 @@ class ProfileSettings {
     frameId: j['frameId'] as String? ?? 'none',
     coverColor: (j['coverColor'] as num?)?.toInt(),
     coverTextColor: (j['coverTextColor'] as num?)?.toInt(),
+    motion: j['motion'] as String? ?? 'full',
   );
 }
 
