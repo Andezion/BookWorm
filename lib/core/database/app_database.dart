@@ -36,6 +36,8 @@ class Books extends Table {
   DateTimeColumn get addedAt => dateTime()();
   DateTimeColumn get lastOpenedAt => dateTime().nullable()();
   DateTimeColumn get finishedAt => dateTime().nullable()();
+
+  IntColumn get timesRead => integer().withDefault(const Constant(0))();
 }
 
 class BookCollections extends Table {
@@ -106,10 +108,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(books, books.timesRead);
+        await customStatement('UPDATE books SET times_read = 1 WHERE status = ${ReadingStatus.finished.index}');
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
