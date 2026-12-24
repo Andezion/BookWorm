@@ -12,10 +12,12 @@ import '../../data/parsers/format_handler.dart';
 import '../../data/parsers/txt_handler.dart' show titleFromFileName;
 import '../../data/repositories/library_repository.dart';
 import '../../domain/models/book_metadata.dart';
+import '../../domain/services/known_works.dart';
 import '../../domain/services/text_cleaner.dart';
 
 class ImportReport {
   final List<String> added = [];
+  final List<int> addedIds = [];
   final List<String> duplicates = [];
   final Map<String, String> failed = {};
 
@@ -99,7 +101,10 @@ class ImportService {
 
       final normalisedAuthor = TextCleaner.cleanLine(meta.author);
       final description = meta.description == null ? null : TextCleaner.cleanMultiline(meta.description!);
-      await library.insertBook(
+      final workKey =
+          recogniseKnownWorkFrom(title: title, seriesName: meta.seriesName, seriesIndex: meta.seriesIndex) ??
+          _workKey(normalisedAuthor, meta.seriesName, meta.seriesIndex, title);
+      final id = await library.insertBook(
         BooksCompanion.insert(
           title: title,
           author: Value(normalisedAuthor),
@@ -109,7 +114,7 @@ class ImportService {
           language: Value(_normaliseLanguage(meta.language)),
           seriesName: Value(meta.seriesName),
           seriesIndex: Value(meta.seriesIndex),
-          workKey: Value(_workKey(normalisedAuthor, meta.seriesName, meta.seriesIndex, title)),
+          workKey: Value(workKey),
           format: format.name,
           fileName: fileName,
           fileHash: hash,
@@ -120,6 +125,7 @@ class ImportService {
         ),
       );
       report.added.add(title);
+      report.addedIds.add(id);
     } catch (_) {
       await storage.deleteBook(fileName: fileName, hash: hash);
       rethrow;
