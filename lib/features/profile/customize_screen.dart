@@ -40,6 +40,37 @@ class CustomizeScreen extends ConsumerWidget {
             _ThemeGrid(
               selected: profile.appThemeId,
               isUnlocked: unlocks.theme,
+              leading: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.auto_awesome, size: 20),
+                        const SizedBox(width: 8),
+                        Text('Ambient animation', style: Theme.of(context).textTheme.titleSmall),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Living backgrounds and glowing frames. Paused while you read.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<MotionLevel>(
+                        segments: [
+                          for (final m in MotionLevel.values) ButtonSegment(value: m, label: Text(m.label)),
+                        ],
+                        selected: {MotionLevel.byName(profile.motion)},
+                        onSelectionChanged: (s) => updateProfile(ref, (p) => p.copyWith(motion: s.first.name)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               onSelect: (id) => updateProfile(ref, (p) => p.copyWith(appThemeId: id)),
               onLocked: (id) => locked(RewardType.appTheme, id),
             ),
@@ -236,6 +267,15 @@ class _ThemePreview extends StatelessWidget {
                 color: Colors.black.withValues(alpha: 0.55),
                 alignment: Alignment.center,
                 child: const Icon(Icons.lock, color: Colors.white, size: 36),
+              ),
+            if (theme.effect != ThemeEffect.none)
+              Positioned(
+                right: 10,
+                bottom: 12,
+                child: Tooltip(
+                  message: 'Animated theme',
+                  child: Icon(Icons.auto_awesome, size: 16, color: theme.rarity.color),
+                ),
               ),
             if (selected)
               Positioned(right: 8, top: 8, child: Icon(Icons.check_circle, color: theme.primary)),
