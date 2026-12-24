@@ -128,8 +128,25 @@ class LibraryFilterNotifier extends Notifier<LibraryFilter> {
 
 final libraryFilterProvider = NotifierProvider<LibraryFilterNotifier, LibraryFilter>(LibraryFilterNotifier.new);
 
+final editionsByWorkProvider = Provider<Map<String, List<Book>>>((ref) {
+  final books = ref.watch(booksProvider).value ?? const <Book>[];
+  return groupBy(books, workOf);
+});
+
+List<Book> onePerWork(List<Book> sorted) {
+  final byWork = groupBy(sorted, workOf);
+  final seen = <String>{};
+  return [
+    for (final b in sorted)
+      if (seen.add(workOf(b)))
+        byWork[workOf(b)]!.length == 1
+            ? b
+            : byWork[workOf(b)]!.sorted((x, y) => (y.lastOpenedAt ?? DateTime(0)).compareTo(x.lastOpenedAt ?? DateTime(0))).first,
+  ];
+}
+
 final filteredBooksProvider = Provider<List<Book>>((ref) {
   final books = ref.watch(booksProvider).value ?? const [];
   final entries = ref.watch(collectionEntriesProvider).value ?? const [];
-  return ref.watch(libraryFilterProvider).apply(books, entries);
+  return onePerWork(ref.watch(libraryFilterProvider).apply(books, entries));
 });
