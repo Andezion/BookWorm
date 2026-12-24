@@ -153,7 +153,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     _tracker?.update(1);
     await _flushSave();
     await _tracker?.commit();
-    await _library.setStatus(book.id, ReadingStatus.finished);
+    await _library.markFinished(book.id);
     await _achievements.check();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('“${book.title}” finished! 🎉')));
