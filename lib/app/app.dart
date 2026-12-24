@@ -16,7 +16,9 @@ import '../features/profile/settings_screen.dart';
 import '../features/reader/reader_screen.dart';
 import '../features/statistics/statistics_screen.dart';
 import '../shared/widgets.dart';
+import '../themes/engine/theme_package.dart';
 import '../themes/engine/themed_background.dart';
+import '../themes/packages/builtin_themes.dart';
 import 'providers.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();
@@ -48,7 +50,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/read/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, s) => ReaderScreen(bookId: int.parse(s.pathParameters['id']!)),
+        builder: (_, s) => SuspendAmbientEffects(child: ReaderScreen(bookId: int.parse(s.pathParameters['id']!))),
       ),
       GoRoute(
         path: '/series/:name',
@@ -68,17 +70,42 @@ class ReadStuffApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(appThemeProvider);
     final typography = ref.watch(typographyProvider);
+    ref
+      ..listen(appThemeProvider, (prev, next) {
+        if (prev?.id != next.id) _restyleEverything();
+      })
+      ..listen(profileThemeProvider, (prev, next) {
+        if (prev?.id != next.id) _restyleEverything();
+      })
+      ..listen(typographyProvider, (prev, next) {
+        if (prev?.id != next?.id) _restyleEverything();
+      });
     return MaterialApp.router(
       title: 'ReadStuff',
       debugShowCheckedModeBanner: false,
+      themeAnimationStyle: AnimationStyle.noAnimation,
       theme: theme.toThemeData(typography: typography),
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => ThemedBackground(
-        theme: theme,
-        child: AchievementCelebrator(child: child ?? const SizedBox()),
+      builder: (context, child) => MotionScope(
+        level: ref.watch(motionProvider),
+        child: ThemedBackground(
+          theme: theme,
+          child: AchievementCelebrator(child: child ?? const SizedBox()),
+        ),
       ),
     );
   }
+}
+
+void _restyleEverything() {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(rebuild);
+  });
 }
 
 class HomeShell extends StatelessWidget {
@@ -143,14 +170,16 @@ class _AchievementCelebratorState extends ConsumerState<AchievementCelebrator> {
   Widget build(BuildContext context) => widget.child;
 }
 
-class AchievementUnlockedDialog extends StatelessWidget {
+class AchievementUnlockedDialog extends ConsumerWidget {
   const AchievementUnlockedDialog({super.key, required this.achievement});
 
   final Achievement achievement;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context);
+    final themeReward = achievement.rewards.where((r) => r.type == RewardType.appTheme).firstOrNull;
+    final newTheme = themeReward == null ? null : BuiltinThemes.byId(themeReward.id);
     return AlertDialog(
       icon: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.3, end: 1),
@@ -172,6 +201,10 @@ class AchievementUnlockedDialog extends StatelessWidget {
           RarityChip(achievement.rarity),
           const SizedBox(height: 12),
           Text(achievement.description, textAlign: TextAlign.center),
+          if (newTheme != null) ...[
+            const SizedBox(height: 16),
+            _ThemeReveal(theme: newTheme),
+          ],
           if (achievement.rewards.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text('Rewards', style: t.textTheme.titleSmall),
@@ -189,8 +222,68 @@ class AchievementUnlockedDialog extends StatelessWidget {
             },
             child: const Text('Customize'),
           ),
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Awesome')),
+        if (newTheme != null)
+          FilledButton.icon(
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () {
+              Navigator.of(context).pop();
+              updateProfile(ref, (p) => p.copyWith(appThemeId: newTheme.id));
+            },
+            label: const Text('Equip theme'),
+          )
+        else
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Awesome')),
       ],
+    );
+  }
+}
+
+class _ThemeReveal extends StatelessWidget {
+  const _ThemeReveal({required this.theme});
+
+  final ThemePackage theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.scale(scale: 0.9 + 0.1 * v, child: child),
+      ),
+      child: Container(
+        width: 260,
+        height: 130,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.rarity.color.withValues(alpha: 0.8), width: 1.5),
+          boxShadow: [BoxShadow(color: theme.primary.withValues(alpha: 0.35), blurRadius: 18)],
+        ),
+        child: ThemedBackground(
+          theme: theme,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(theme.ornament, style: const TextStyle(fontSize: 26)),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    theme.libraryTitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.onSurface, fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                ),
+                Text('New theme', style: TextStyle(color: theme.primary, fontSize: 11, letterSpacing: 1.2)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
