@@ -1,6 +1,9 @@
 import '../../core/database/app_database.dart';
+import '../../domain/services/known_works.dart';
 import '../../domain/services/statistics.dart';
 import '../../themes/engine/theme_package.dart';
+
+export '../../domain/services/known_works.dart' show KnownSeries, duneSeries, knownSeries, wizardSeries;
 
 enum AchievementCategory {
   general('General'),
@@ -62,78 +65,34 @@ class Achievement {
   final AchievementProgress Function(ReadingStats stats) evaluate;
 }
 
-class KnownSeries {
-  const KnownSeries({required this.key, required this.names, required this.titles, this.exactTitles = const {}});
-
-  final String key;
-  final List<String> names;
-
-  final Map<int, List<String>> titles;
-
-  final Map<int, List<String>> exactTitles;
-
-  int get length => titles.length;
-
-  bool matchesSeriesName(String? name) {
-    final n = name?.toLowerCase() ?? '';
-    return n.isNotEmpty && names.any(n.contains);
-  }
-
-  int? indexOf(Book book) {
-    final title = book.title.toLowerCase().trim();
-    final inSeries = matchesSeriesName(book.seriesName);
-    for (final e in exactTitles.entries) {
-      if (e.value.contains(title)) return e.key;
-    }
-    for (final e in titles.entries) {
-      if (e.value.any(title.contains)) return e.key;
-    }
-    if (inSeries && book.seriesIndex != null) {
-      final idx = book.seriesIndex!.round();
-      if (idx >= 1 && idx <= length) return idx;
-    }
-    return null;
-  }
-
-  Set<int> finishedIndexes(ReadingStats s) => s.finishedBooks.map(indexOf).nonNulls.toSet();
-}
-
-const wizardSeries = KnownSeries(
-  key: 'wizard',
-  names: ['harry potter', 'гарри поттер'],
-  titles: {
-    1: ["philosopher's stone", 'philosopher’s stone', "sorcerer's stone", 'sorcerer’s stone', 'философский камень'],
-    2: ['chamber of secrets', 'тайная комната'],
-    3: ['prisoner of azkaban', 'узник азкабана'],
-    4: ['goblet of fire', 'кубок огня'],
-    5: ['order of the phoenix', 'орден феникса'],
-    6: ['half-blood prince', 'полукровка'],
-    7: ['deathly hallows', 'дары смерти'],
-  },
-);
-
-const duneSeries = KnownSeries(
-  key: 'dune',
-  names: ['dune', 'дюна'],
-  titles: {
-    1: [],
-    2: ['dune messiah', 'мессия дюны'],
-    3: ['children of dune', 'дети дюны'],
-    4: ['god emperor of dune', 'бог-император дюны', 'бог-император'],
-    5: ['heretics of dune', 'еретики дюны'],
-    6: ['chapterhouse', 'капитул дюны', 'дом глав'],
-  },
-  exactTitles: {
-    1: ['dune', 'дюна'],
-  },
-);
-
 bool _genreMatches(Book b, RegExp re) => splitGenres(b.genres).any((g) => re.hasMatch(g.toLowerCase()));
 
 final _sf = RegExp(r'science fiction|sci-?fi|^sf|space|cyberpunk|научн|фантастик');
 final _fantasy = RegExp(r'fantasy|фэнтези|фентези');
 
 AchievementProgress _count(num value, num target) => AchievementProgress(value, target);
+
+const _ordinals = {2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh'};
+
+Achievement _wizardBook(
+  int book,
+  String title,
+  String icon,
+  String themeId,
+  String frameId, {
+  Rarity rarity = Rarity.epic,
+  Reward? extra,
+}) => Achievement(
+  id: 'wizard_$book',
+  title: title,
+  description: 'Finish the ${_ordinals[book]} Harry Potter book.',
+  icon: icon,
+  category: AchievementCategory.series,
+  rarity: rarity,
+  seriesKey: 'wizard',
+  rewards: [Reward(RewardType.appTheme, themeId), Reward(RewardType.frame, frameId), ?extra],
+  evaluate: (s) => _count(wizardSeries.finishedIndexes(s).contains(book) ? 1 : 0, 1),
+);
 
 final List<Achievement> achievementCatalog = [
   Achievement(
@@ -247,6 +206,12 @@ final List<Achievement> achievementCatalog = [
     ],
     evaluate: (s) => _count(wizardSeries.finishedIndexes(s).contains(1) ? 1 : 0, 1),
   ),
+  _wizardBook(2, 'The Chamber Is Open', '🐍', 'wizard_chamber', 'serpent', extra: const Reward(RewardType.readerFont, 'Spectral')),
+  _wizardBook(3, 'Expecto Patronum', '🌕', 'wizard_azkaban', 'moonlit', extra: const Reward(RewardType.readerFont, 'IM Fell English')),
+  _wizardBook(4, 'Champion of Three Schools', '🏆', 'wizard_goblet', 'blue_flame'),
+  _wizardBook(5, 'Rise of the Phoenix', '🪶', 'wizard_phoenix', 'phoenix'),
+  _wizardBook(6, 'Potions Prodigy', '⚗️', 'wizard_prince', 'cauldron', extra: const Reward(RewardType.typography, 'princes_hand')),
+  _wizardBook(7, 'Always', '🦌', 'wizard_hallows', 'relics', rarity: Rarity.legendary),
   Achievement(
     id: 'wizard_all',
     title: 'Mischief Managed',
@@ -292,6 +257,34 @@ final List<Achievement> achievementCatalog = [
     category: AchievementCategory.series,
     rarity: Rarity.rare,
     evaluate: (s) => _count(s.series.any((x) => x.books.length >= 2 && x.fraction == 1) ? 1 : 0, 1),
+  ),
+
+  Achievement(
+    id: 'reread_1',
+    title: 'Old Friend',
+    description: 'Read the same book a second time.',
+    icon: '🔁',
+    category: AchievementCategory.general,
+    rarity: Rarity.rare,
+    evaluate: (s) => _count(s.timesReadByWork.values.fold(0, (a, b) => b > a ? b : a), 2),
+  ),
+  Achievement(
+    id: 'reread_5',
+    title: 'Comfort Read',
+    description: 'Read the same book five times.',
+    icon: '🫖',
+    category: AchievementCategory.general,
+    rarity: Rarity.epic,
+    evaluate: (s) => _count(s.timesReadByWork.values.fold(0, (a, b) => b > a ? b : a), 5),
+  ),
+  Achievement(
+    id: 'polyglot',
+    title: 'Polyglot',
+    description: 'Finish the same book in two different languages.',
+    icon: '🌍',
+    category: AchievementCategory.general,
+    rarity: Rarity.epic,
+    evaluate: (s) => _count(s.worksReadInLanguages(2), 1),
   ),
 
   Achievement(
