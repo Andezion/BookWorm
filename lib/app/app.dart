@@ -227,7 +227,7 @@ class AchievementUnlockedDialog extends ConsumerWidget {
             icon: const Icon(Icons.auto_awesome),
             onPressed: () {
               Navigator.of(context).pop();
-              updateProfile(ref, (p) => p.copyWith(appThemeId: newTheme.id));
+              updateProfile(ref, (p) => p.withAppTheme(newTheme.id));
             },
             label: const Text('Equip theme'),
           )
@@ -264,6 +264,7 @@ class _ThemeReveal extends StatelessWidget {
         ),
         child: ThemedBackground(
           theme: theme,
+          showEffect: true,
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
