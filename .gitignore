@@ -34,3 +34,5 @@ app.*.map.json
 pubspec.lock
 android/
 plan.md
+photo/
+assets/
