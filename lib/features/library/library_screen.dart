@@ -9,6 +9,7 @@ import '../../domain/models/book_metadata.dart';
 import '../../domain/services/statistics.dart';
 import '../../shared/widgets.dart';
 import '../../themes/engine/theme_package.dart';
+import '../../themes/engine/themed_background.dart';
 import 'book_actions.dart';
 import 'library_filter.dart';
 
@@ -30,7 +31,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     return DefaultTabController(
       length: 3,
-      child: Scaffold(
+      child: AmbientScaffold(
         appBar: AppBar(
           title: _searching
               ? TextField(
