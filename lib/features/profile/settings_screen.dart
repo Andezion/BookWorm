@@ -12,6 +12,7 @@ import '../../core/database/app_database.dart';
 import '../../domain/models/settings.dart';
 import '../../shared/color_picker.dart';
 import '../../shared/widgets.dart';
+import '../../themes/engine/themed_background.dart';
 import 'reader_appearance_screen.dart';
 
 final _storageStatsProvider = FutureProvider.autoDispose<(int, int)>((ref) async {
@@ -26,7 +27,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sizes = ref.watch(_storageStatsProvider);
     final books = ref.watch(booksProvider).value ?? const <Book>[];
-    return Scaffold(
+    return AmbientScaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
