@@ -7,11 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'theme_package.dart';
 
 class EffectPainter extends CustomPainter {
-  EffectPainter({required this.effect, required this.time, required this.density}) : super(repaint: time);
+  EffectPainter({required this.effect, required this.time, required this.density, this.fadeTop = 0}) : super(repaint: time);
 
   final ThemeEffect effect;
   final ValueListenable<double> time;
   final double density;
+  final double fadeTop;
 
   Size? _cacheSize;
   Path? _cachePathA;
@@ -27,6 +28,28 @@ class EffectPainter extends CustomPainter {
       _cachePathA = null;
       _cachePathB = null;
     }
+    if (effect == ThemeEffect.none) return;
+    if (fadeTop <= 0) {
+      _paintEffect(canvas, size, t);
+      return;
+    }
+    canvas.saveLayer(Offset.zero & size, Paint());
+    _paintEffect(canvas, size, t);
+    final strip = Rect.fromLTWH(0, 0, size.width, fadeTop);
+    canvas.drawRect(
+      strip,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00000000), Color(0xFF000000)],
+        ).createShader(strip),
+    );
+    canvas.restore();
+  }
+
+  void _paintEffect(Canvas canvas, Size size, double t) {
     switch (effect) {
       case ThemeEffect.none:
         return;
@@ -50,11 +73,19 @@ class EffectPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(EffectPainter old) => old.effect != effect || old.density != density || old.time != time;
+  bool shouldRepaint(EffectPainter old) => old.effect != effect || old.density != density || old.time != time || old.fadeTop != fadeTop;
 
   static double _h(int i, int salt) {
     final v = math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
     return v - v.floorToDouble();
+  }
+
+  @visibleForTesting
+  static Offset spread(int i, int salt) {
+    final jitter = 0.35 / math.sqrt(i + 4);
+    final x = _h(1, salt) + i * 0.7548776662466927 + (_h(i, salt + 1000) - 0.5) * jitter;
+    final y = _h(2, salt) + i * 0.5698402909980532 + (_h(i, salt + 2000) - 0.5) * jitter;
+    return Offset(x - x.floorToDouble(), y - y.floorToDouble());
   }
 
   int _n(double base, Size s) {
@@ -81,7 +112,8 @@ class EffectPainter extends CustomPainter {
     final k = _scale(s);
     final stars = _n(90, s);
     for (var i = 0; i < stars; i++) {
-      final o = Offset(_h(i, 1) * s.width, _h(i, 2) * s.height * 0.7);
+      final at = spread(i, 1);
+      final o = Offset(at.dx * s.width, at.dy * s.height);
       final tw = 0.5 + 0.5 * math.sin(t * (0.6 + _h(i, 3) * 2.2) + i);
       final r = (0.4 + _h(i, 4) * 1.4) * k;
       final p = Paint()..color = _a(const Color(0xFFFFE9B0), (0.1 + 0.55 * tw) * (0.4 + _h(i, 5) * 0.6));
@@ -93,7 +125,7 @@ class EffectPainter extends CustomPainter {
         c.drawLine(o.translate(0, -l), o.translate(0, l), p);
       }
     }
-    _glow(c, Offset(s.width * 0.5, s.height * 0.35), s.longestSide * 0.6, const Color(0xFFFFB347), 0.07);
+    _glow(c, Offset(s.width * 0.5, s.height * 0.5), s.longestSide * 0.6, const Color(0xFFFFB347), 0.07);
 
     final n = _n(16, s);
     final candles = [
@@ -101,8 +133,9 @@ class EffectPainter extends CustomPainter {
     ]..sort((a, b) => a.$2.compareTo(b.$2)); 
     for (final (i, depth) in candles) {
       final d = depth * k;
-      final x = (_h(i, 12) * 1.1 - 0.05) * s.width + math.sin(t * 0.3 + i) * 6 * d;
-      final y = s.height * (0.05 + _h(i, 13) * 0.72) + math.sin(t * (0.5 + _h(i, 14) * 0.4) + i * 1.7) * 10 * d;
+      final at = spread(i, 12);
+      final x = (0.04 + at.dx * 0.92) * s.width + math.sin(t * 0.3 + i) * 6 * d;
+      final y = (0.05 + at.dy * 0.88) * s.height + math.sin(t * (0.5 + _h(i, 14) * 0.4) + i * 1.7) * 10 * d;
       _candle(c, Offset(x, y), d, depth, t, i);
     }
   }
@@ -217,7 +250,8 @@ class EffectPainter extends CustomPainter {
       final phaseT = t / p + _h(i, 22);
       final gen = phaseT.floor();
       final local = phaseT - gen;
-      final o = Offset(_h(i * 31 + gen, 23) * s.width, s.height * (0.55 + _h(i * 17 + gen, 24) * 0.42));
+      final at = spread(i + gen * drops, 23);
+      final o = Offset(at.dx * s.width, at.dy * s.height);
       for (final lag in const [0.0, 0.22, 0.44]) {
         final rr = local - lag;
         if (rr <= 0) continue;
@@ -271,7 +305,7 @@ class EffectPainter extends CustomPainter {
     for (var i = 0; i < wraiths; i++) {
       final ph = _cycle(t, 26 + _h(i, 51) * 10, _h(i, 52));
       final y = s.height * 1.15 - ph * s.height * 1.4;
-      final x = s.width * (0.15 + _h(i, 53) * 0.7) + math.sin(t * 0.4 + i * 2) * 30 * k;
+      final x = s.width * (0.1 + spread(i, 53).dx * 0.8) + math.sin(t * 0.4 + i * 2) * 30 * k;
       final alpha = math.sin(ph * math.pi) * 0.35;
       _wraith(c, Offset(x, y), (46 + _h(i, 54) * 30) * k, t + i, alpha);
     }
@@ -288,8 +322,9 @@ class EffectPainter extends CustomPainter {
 
     final specks = _n(55, s);
     for (var i = 0; i < specks; i++) {
-      final y = ((_h(i, 61) * s.height) + t * (8 + _h(i, 62) * 20) * k) % s.height;
-      final x = _h(i, 63) * s.width + math.sin(t * 0.8 + i) * 10 * k;
+      final at = spread(i, 61);
+      final y = ((at.dy * s.height) + t * (8 + _h(i, 62) * 20) * k) % s.height;
+      final x = at.dx * s.width + math.sin(t * 0.8 + i) * 10 * k;
       c.drawCircle(Offset(x, y), (0.6 + _h(i, 64) * 1.4) * k, Paint()..color = _a(const Color(0xFFE6F0FF), 0.15 + _h(i, 65) * 0.35));
     }
   }
@@ -377,8 +412,8 @@ class EffectPainter extends CustomPainter {
     for (var i = 0; i < sparks; i++) {
       final life = 1.2 + _h(i, 81) * 1.4;
       final age = _cycle(t, life, _h(i, 82));
-      final x = base.dx + (_h(i, 83) - 0.5) * s.width * 0.35 + math.sin(age * 6 + i) * 14 * k;
-      final y = base.dy - age * s.height * (0.5 + _h(i, 84) * 0.35);
+      final x = spread(i, 83).dx * s.width + math.sin(age * 6 + i) * 14 * k;
+      final y = base.dy - age * s.height * (0.7 + _h(i, 84) * 0.35);
       c.drawCircle(Offset(x, y), 1.2 * k, Paint()..color = _a(const Color(0xFFDDF6FF), (1 - age) * 0.9));
     }
 
@@ -386,8 +421,8 @@ class EffectPainter extends CustomPainter {
     for (var i = 0; i < slips; i++) {
       final age = _cycle(t, 8 + _h(i, 91) * 4, _h(i, 92));
       final o = Offset(
-        base.dx + math.sin(age * math.pi * 2 + i) * s.width * 0.18,
-        base.dy - age * s.height * 0.85,
+        (0.1 + spread(i, 93).dx * 0.8) * s.width + math.sin(age * math.pi * 2 + i) * s.width * 0.08,
+        base.dy - age * s.height,
       );
       final alpha = math.sin(age * math.pi) * 0.75;
       c.save();
@@ -422,8 +457,8 @@ class EffectPainter extends CustomPainter {
     final embers = _n(55, s);
     for (var i = 0; i < embers; i++) {
       final age = _cycle(t, 4 + _h(i, 101) * 4, _h(i, 102));
-      final x = _h(i, 103) * s.width + math.sin(t * 1.5 + i) * 16 * k;
-      final y = s.height * (1.02 - age * (0.6 + _h(i, 104) * 0.5));
+      final x = spread(i, 103).dx * s.width + math.sin(t * 1.5 + i) * 16 * k;
+      final y = s.height * (1.02 - age * (0.8 + _h(i, 104) * 0.4));
       final flick = 0.6 + 0.4 * math.sin(t * 9 + i * 2);
       _glow(c, Offset(x, y), 5 * k, const Color(0xFFFF9A3C), (1 - age) * 0.6 * flick);
       c.drawCircle(Offset(x, y), 1.1 * k, Paint()..color = _a(const Color(0xFFFFE0A0), (1 - age) * flick));
@@ -433,7 +468,7 @@ class EffectPainter extends CustomPainter {
     for (var i = 0; i < feathers; i++) {
       final age = _cycle(t, 13 + _h(i, 111) * 9, _h(i, 112));
       final y = -60 * k + age * (s.height + 120 * k);
-      final x = _h(i, 113) * s.width + math.sin(t * 0.7 + i * 1.3) * 42 * k;
+      final x = spread(i, 113).dx * s.width + math.sin(t * 0.7 + i * 1.3) * 42 * k;
       final rot = math.sin(t * 0.9 + i) * 0.7 + _h(i, 114) * math.pi * 2;
       final len = (28 + _h(i, 115) * 22) * k;
       _feather(c, Offset(x, y), len, rot, 0.55 + _h(i, 116) * 0.4);
@@ -522,9 +557,10 @@ class EffectPainter extends CustomPainter {
       final local = phaseT - gen;
       final alpha = math.pow(math.sin(local * math.pi), 2) * 0.2;
       final tp = notes[(i + gen * 3) % notes.length];
+      final at = spread(i + gen * 6, 121);
       final o = Offset(
-        _h(i * 13 + gen, 121) * (s.width - tp.width * k).clamp(1, double.infinity),
-        _h(i * 7 + gen, 122) * s.height * 0.9,
+        at.dx * (s.width - tp.width * k).clamp(1, double.infinity),
+        at.dy * s.height * 0.95,
       );
       c.save();
       c.translate(o.dx, o.dy);
@@ -550,9 +586,9 @@ class EffectPainter extends CustomPainter {
       final life = 6 + _h(i, 131) * 6;
       final age = _cycle(t, life, _h(i, 132));
       final r = (3 + _h(i, 133) * 10) * k;
-      final rise = s.height * (0.55 + _h(i, 134) * 0.45);
+      final rise = s.height * (0.7 + _h(i, 134) * 0.35);
       final o = Offset(
-        _h(i, 135) * s.width + math.sin(t * 2 + i) * 6 * (1 + age * 2) * k,
+        spread(i, 135).dx * s.width + math.sin(t * 2 + i) * 6 * (1 + age * 2) * k,
         s.height + r - age * rise,
       );
       final col = i.isEven ? const Color(0xFF8FE39A) : const Color(0xFFC59AF0);
@@ -627,7 +663,7 @@ class EffectPainter extends CustomPainter {
     final ash = _n(60, s);
     for (var i = 0; i < ash; i++) {
       final age = _cycle(t, 14 + _h(i, 161) * 10, _h(i, 162));
-      final x = (_h(i, 163) * s.width + age * 80 * k + math.sin(t * 0.6 + i) * 12) % s.width;
+      final x = (spread(i, 163).dx * s.width + age * 80 * k + math.sin(t * 0.6 + i) * 12) % s.width;
       final y = s.height * (1.05 - age * 1.1);
       c.drawCircle(Offset(x, y), (0.7 + _h(i, 164) * 1.4) * k, Paint()..color = _a(const Color(0xFFA7ABB5), 0.35 * math.sin(age * math.pi)));
     }
