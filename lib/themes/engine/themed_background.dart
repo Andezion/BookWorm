@@ -37,18 +37,85 @@ class _SuspendAmbientEffectsState extends State<SuspendAmbientEffects> {
   Widget build(BuildContext context) => widget.child;
 }
 
-class ThemedBackground extends StatefulWidget {
-  const ThemedBackground({super.key, required this.theme, required this.child});
+
+class ThemedBackground extends StatelessWidget {
+  const ThemedBackground({super.key, required this.theme, required this.child, this.showEffect = false});
 
   final ThemePackage theme;
   final Widget child;
+  final bool showEffect;
 
   @override
-  State<ThemedBackground> createState() => _ThemedBackgroundState();
+  Widget build(BuildContext context) => _BackdropScope(
+    theme: theme,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: theme.gradient),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (theme.pattern != ThemePattern.none)
+            RepaintBoundary(
+              child: CustomPaint(
+                painter: PatternPainter(theme.pattern, theme.patternColor ?? theme.primary),
+              ),
+            ),
+          if (showEffect) AmbientEffectLayer(theme: theme),
+          child,
+        ],
+      ),
+    ),
+  );
 }
 
-class _ThemedBackgroundState extends State<ThemedBackground> with SingleTickerProviderStateMixin {
-  
+class _BackdropScope extends InheritedWidget {
+  const _BackdropScope({required this.theme, required super.child});
+
+  final ThemePackage theme;
+
+  static ThemePackage? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_BackdropScope>()?.theme;
+
+  @override
+  bool updateShouldNotify(_BackdropScope oldWidget) => oldWidget.theme != theme;
+}
+
+class AmbientScaffold extends StatelessWidget {
+  const AmbientScaffold({super.key, this.appBar, required this.body, this.floatingActionButton});
+
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+  final Widget? floatingActionButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = _BackdropScope.of(context);
+    return Scaffold(
+      appBar: appBar,
+      floatingActionButton: floatingActionButton,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (theme != null) AmbientEffectLayer(theme: theme, fadeTop: 24),
+          body,
+        ],
+      ),
+    );
+  }
+}
+
+class AmbientEffectLayer extends StatefulWidget {
+  const AmbientEffectLayer({super.key, required this.theme, this.fadeTop = 0});
+
+  final ThemePackage theme;
+
+  final double fadeTop;
+
+  @override
+  State<AmbientEffectLayer> createState() => _AmbientEffectLayerState();
+}
+
+class _AmbientEffectLayerState extends State<AmbientEffectLayer> with SingleTickerProviderStateMixin {
   static const _stillTime = 7.3;
 
   final _time = ValueNotifier<double>(_stillTime);
@@ -56,6 +123,7 @@ class _ThemedBackgroundState extends State<ThemedBackground> with SingleTickerPr
   double _offset = _stillTime;
   double _speed = 1;
   MotionLevel _level = MotionLevel.full;
+  Size? _restingSize;
 
   @override
   void initState() {
@@ -71,7 +139,7 @@ class _ThemedBackgroundState extends State<ThemedBackground> with SingleTickerPr
   }
 
   @override
-  void didUpdateWidget(ThemedBackground oldWidget) {
+  void didUpdateWidget(AmbientEffectLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     _sync();
   }
@@ -101,38 +169,44 @@ class _ThemedBackgroundState extends State<ThemedBackground> with SingleTickerPr
     super.dispose();
   }
 
+  Size _layoutSize(BuildContext context, Size available) {
+    final resting = _restingSize;
+    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    if (keyboardOpen && resting != null && resting.width == available.width && resting.height > available.height) return resting;
+    return _restingSize = available;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: theme.gradient),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (theme.pattern != ThemePattern.none)
-            RepaintBoundary(
-              child: CustomPaint(
-                painter: PatternPainter(theme.pattern, theme.patternColor ?? theme.primary),
-              ),
-            ),
-          if (theme.effect != ThemeEffect.none)
-            IgnorePointer(
+    if (theme.effect == ThemeEffect.none) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: ClipRect(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final size = _layoutSize(context, constraints.biggest);
+            return OverflowBox(
+              alignment: Alignment.topCenter,
+              minWidth: size.width,
+              maxWidth: size.width,
+              minHeight: size.height,
+              maxHeight: size.height,
               child: RepaintBoundary(
                 child: CustomPaint(
+                  size: size,
                   isComplex: true,
                   willChange: _level != MotionLevel.off,
                   painter: EffectPainter(
                     effect: theme.effect,
                     time: _time,
                     density: _level == MotionLevel.off ? MotionLevel.calm.density : _level.density,
+                    fadeTop: widget.fadeTop,
                   ),
                 ),
               ),
-            ),
-          widget.child,
-        ],
+            );
+          },
+        ),
       ),
     );
   }
