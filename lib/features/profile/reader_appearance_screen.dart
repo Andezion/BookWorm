@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../domain/models/book_document.dart';
 import '../../domain/models/settings.dart';
+import '../../themes/engine/themed_background.dart';
 import '../reader/block_style.dart';
 import '../reader/reader_panels.dart';
 
@@ -32,7 +33,7 @@ class ReaderAppearanceScreen extends ConsumerWidget {
       accent: Theme.of(context).colorScheme.primary,
       textScaler: MediaQuery.textScalerOf(context),
     );
-    return Scaffold(
+    return AmbientScaffold(
       appBar: AppBar(title: const Text('Reading appearance')),
       body: Column(
         children: [
