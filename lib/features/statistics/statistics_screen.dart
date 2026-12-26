@@ -10,6 +10,8 @@ import '../../app/providers.dart';
 import '../../domain/models/settings.dart';
 import '../../domain/services/statistics.dart';
 import '../../shared/widgets.dart';
+import '../../themes/engine/themed_background.dart';
+import 'chart_axis.dart';
 
 class StatisticsScreen extends ConsumerWidget {
   const StatisticsScreen({super.key});
@@ -20,7 +22,7 @@ class StatisticsScreen extends ConsumerWidget {
     final goals = ref.watch(goalsProvider).value ?? const ReadingGoals();
     final t = Theme.of(context);
 
-    return Scaffold(
+    return AmbientScaffold(
       appBar: AppBar(
         title: const Text('Statistics'),
         actions: [
@@ -28,6 +30,11 @@ class StatisticsScreen extends ConsumerWidget {
             tooltip: 'Edit goals',
             icon: const Icon(Icons.flag_outlined),
             onPressed: () => showDialog<void>(context: context, builder: (_) => GoalsDialog(goals: goals)),
+          ),
+          IconButton(
+            tooltip: 'Reset statistics',
+            icon: const Icon(Icons.restart_alt),
+            onPressed: () => _confirmReset(context, ref),
           ),
         ],
       ),
@@ -42,7 +49,7 @@ class StatisticsScreen extends ConsumerWidget {
                 StatTile(label: 'Books read', value: '${s.finishedBooks.length}', icon: Icons.menu_book),
                 StatTile(label: 'Pages', value: NumberFormat.compact().format(s.totalPages), icon: Icons.description),
                 StatTile(label: 'Time', value: formatDuration(Duration(seconds: s.totalSeconds)), icon: Icons.timer),
-                StatTile(label: 'Pages / hour', value: s.pagesPerHour.toStringAsFixed(0), icon: Icons.speed),
+                StatTile(label: 'Pages / hour', value: '${s.pagesPerHour.floor()}', icon: Icons.speed),
                 StatTile(label: 'Streak', value: '${s.currentStreak} d', icon: Icons.local_fire_department),
                 StatTile(label: 'Best streak', value: '${s.longestStreak} d', icon: Icons.whatshot),
               ],
@@ -113,6 +120,40 @@ class StatisticsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final reading = ref.read(readingRepositoryProvider);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Reset statistics?'),
+      content: const Text(
+        'All reading time, pages, streaks and XP will be erased, and finished books will become unread.\n\n'
+        'Your books, bookmarks, achievements and the place in books you are still reading are kept.\n\n'
+        'This cannot be undone.',
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Reset'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  try {
+    await reading.resetStatistics();
+    messenger.showSnackBar(const SnackBar(content: Text('Statistics reset')));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('Reset failed: $e')));
   }
 }
 
@@ -237,20 +278,20 @@ class _PagesChart extends StatelessWidget {
     final today = dayOf(stats.now);
     final days = [for (var i = 13; i >= 0; i--) DateTime(today.year, today.month, today.day - i)];
     final values = [for (final d in days) stats.pagesByDay[d] ?? 0];
-    final maxY = math.max(10, values.fold(0, math.max)).toDouble() * 1.15;
+    final axis = ChartAxis.forMax(values.fold(0, math.max));
     return SizedBox(
       height: 180,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
         child: BarChart(
           BarChartData(
-            maxY: maxY,
+            maxY: axis.max.toDouble(),
             gridData: const FlGridData(show: false),
             borderData: FlBorderData(show: false),
             barTouchData: BarTouchData(
               touchTooltipData: BarTouchTooltipData(
                 getTooltipItem: (group, _, rod, _) => BarTooltipItem(
-                  '${DateFormat.MMMd().format(days[group.x])}\n${rod.toY.round()} pages',
+                  '${DateFormat.MMMd().format(days[group.x])}\n${rod.toY.floor()} pages',
                   TextStyle(color: scheme.onInverseSurface, fontSize: 12),
                 ),
               ),
@@ -258,7 +299,7 @@ class _PagesChart extends StatelessWidget {
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(),
               rightTitles: const AxisTitles(),
-              leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 34)),
+              leftTitles: axis.titles,
               bottomTitles: AxisTitles(
                 sideTitles: SideTitles(
                   showTitles: true,
@@ -299,20 +340,20 @@ class _MonthlyChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final data = stats.pagesByMonth();
-    final maxY = math.max(10, data.map((e) => e.$2).fold(0, math.max)).toDouble() * 1.15;
+    final axis = ChartAxis.forMax(data.map((e) => e.$2).fold(0, math.max));
     return SizedBox(
       height: 160,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
         child: BarChart(
           BarChartData(
-            maxY: maxY,
+            maxY: axis.max.toDouble(),
             gridData: const FlGridData(show: false),
             borderData: FlBorderData(show: false),
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(),
               rightTitles: const AxisTitles(),
-              leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 34)),
+              leftTitles: axis.titles,
               bottomTitles: AxisTitles(
                 sideTitles: SideTitles(
                   showTitles: true,
@@ -344,8 +385,8 @@ class _SpeedChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final trend = stats.speedTrend();
-    final maxY = math.max(10.0, trend.fold(0.0, math.max)) * 1.2;
+    final trend = [for (final v in stats.speedTrend()) v.floor()];
+    final axis = ChartAxis.forMax(trend.fold(0, math.max));
     return SizedBox(
       height: 150,
       child: Padding(
@@ -353,23 +394,24 @@ class _SpeedChart extends StatelessWidget {
         child: LineChart(
           LineChartData(
             minY: 0,
-            maxY: maxY,
+            maxY: axis.max.toDouble(),
             gridData: const FlGridData(show: false),
             borderData: FlBorderData(show: false),
-            titlesData: const FlTitlesData(
-              topTitles: AxisTitles(),
-              rightTitles: AxisTitles(),
-              bottomTitles: AxisTitles(),
-              leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 34)),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              bottomTitles: const AxisTitles(),
+              leftTitles: axis.titles,
             ),
             lineBarsData: [
               LineChartBarData(
                 isCurved: true,
+                preventCurveOverShooting: true,
                 color: scheme.primary,
                 barWidth: 3,
                 dotData: const FlDotData(show: true),
                 belowBarData: BarAreaData(show: true, color: scheme.primary.withValues(alpha: 0.15)),
-                spots: [for (final (i, v) in trend.indexed) FlSpot(i.toDouble(), v)],
+                spots: [for (final (i, v) in trend.indexed) FlSpot(i.toDouble(), v.toDouble())],
               ),
             ],
           ),
