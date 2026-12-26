@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/database/app_database.dart';
+import '../../themes/engine/themed_background.dart';
 
 class EditBookScreen extends ConsumerStatefulWidget {
   const EditBookScreen({super.key, required this.bookId});
@@ -74,7 +75,7 @@ class _EditBookScreenState extends ConsumerState<EditBookScreen> {
           ),
         );
 
-    return Scaffold(
+    return AmbientScaffold(
       appBar: AppBar(
         title: const Text('Edit details'),
         actions: [TextButton(onPressed: _save, child: const Text('Save'))],
