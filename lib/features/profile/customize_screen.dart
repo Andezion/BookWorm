@@ -27,7 +27,7 @@ class CustomizeScreen extends ConsumerWidget {
 
     return DefaultTabController(
       length: 4,
-      child: Scaffold(
+      child: AmbientScaffold(
         appBar: AppBar(
           title: const Text('Customize'),
           bottom: const TabBar(
@@ -71,7 +71,7 @@ class CustomizeScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              onSelect: (id) => updateProfile(ref, (p) => p.copyWith(appThemeId: id)),
+              onSelect: (id) => updateProfile(ref, (p) => p.withAppTheme(id)),
               onLocked: (id) => locked(RewardType.appTheme, id),
             ),
             _ThemeGrid(
@@ -229,6 +229,7 @@ class _ThemePreview extends StatelessWidget {
           children: [
             ThemedBackground(
               theme: theme,
+              showEffect: true,
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Column(
