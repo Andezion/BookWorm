@@ -34,6 +34,14 @@ class ReadingRepository {
         ),
       );
 
+  Future<void> resetStatistics() => db.transaction(() async {
+    await db.delete(db.readingSessions).go();
+    await (db.update(db.books)..where((b) => b.status.equalsValue(ReadingStatus.finished))).write(
+      const BooksCompanion(status: Value(ReadingStatus.notStarted), progress: Value(0), position: Value(null)),
+    );
+    await db.update(db.books).write(const BooksCompanion(timesRead: Value(0), finishedAt: Value(null)));
+  });
+
   Stream<List<Bookmark>> watchBookmarks(int bookId) =>
       (db.select(db.bookmarks)
             ..where((b) => b.bookId.equals(bookId))
