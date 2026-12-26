@@ -36,7 +36,7 @@ class ProfileScreen extends ConsumerWidget {
 
           return ThemedBackground(
             theme: pTheme,
-            child: Scaffold(
+            child: AmbientScaffold(
               appBar: AppBar(
                 title: const Text('Profile'),
                 actions: [
