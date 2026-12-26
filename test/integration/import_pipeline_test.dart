@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:readstuff/core/database/app_database.dart';
 import 'package:readstuff/core/storage/book_storage.dart';
 import 'package:readstuff/data/repositories/library_repository.dart';
+import 'package:readstuff/data/repositories/reading_repository.dart';
+import 'package:readstuff/domain/services/statistics.dart';
 import 'package:readstuff/domain/models/book_document.dart';
 import 'package:readstuff/domain/models/book_metadata.dart';
 import 'package:readstuff/features/library/import_service.dart';
@@ -124,5 +127,44 @@ void main() {
     expect(books, hasLength(2));
     expect(books.map((b) => b.workKey).toSet(), {'known:wizard#1'}, reason: 'both editions are one work');
     expect(report.addedIds, hasLength(2));
+  });
+
+  test('resetting statistics clears reading history but keeps books, achievements and current places', () async {
+    final report = ImportReport();
+    await service.importFile(await SampleBooks.write(tmp, 'dune.epub', SampleBooks.epub()), report);
+    await service.importFile(await SampleBooks.write(tmp, 'notes.txt', utf8.encode(SampleBooks.txt)), report);
+    final reading = ReadingRepository(db);
+    final [done, current] = await library.allBooks();
+    await library.markFinished(done.id);
+    await library.updateBook(
+      current.id,
+      const BooksCompanion(
+        status: Value(ReadingStatus.reading),
+        progress: Value(0.4),
+        position: Value('p'),
+        timesRead: Value(2),
+      ),
+    );
+    final now = DateTime.now();
+    await reading.addSession(
+      bookId: done.id,
+      startedAt: now.subtract(const Duration(hours: 1)),
+      endedAt: now,
+      startProgress: 0,
+      endProgress: 1,
+      pagesRead: 50,
+    );
+    await reading.unlock(['first_book']);
+
+    await reading.resetStatistics();
+
+    final books = await library.allBooks();
+    final stats = ReadingStats(books, await reading.allSessions());
+    expect(books, hasLength(2));
+    expect([stats.xp, stats.totalPages, stats.totalSeconds, stats.finishedBooks.length, stats.longestStreak], everyElement(0));
+    final kept = books.firstWhere((b) => b.id == current.id);
+    expect((kept.status, kept.progress, kept.position), (ReadingStatus.reading, 0.4, 'p'));
+    expect(books.firstWhere((b) => b.id == done.id).status, ReadingStatus.notStarted);
+    expect(await reading.unlockedIds(), {'first_book'});
   });
 }
