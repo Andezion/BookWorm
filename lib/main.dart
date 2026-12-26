@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
 import 'app/providers.dart';
+import 'app/splash_gate.dart';
 import 'core/storage/book_storage.dart';
 
 Future<void> main() async {
@@ -15,7 +16,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [storageProvider.overrideWithValue(storage)],
-      child: const ReadStuffApp(),
+      child: const SplashGate(child: ReadStuffApp()),
     ),
   );
 }
