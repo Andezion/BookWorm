@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../shared/widgets.dart';
+import '../../themes/engine/themed_background.dart';
 import '../../themes/packages/builtin_themes.dart';
 import 'achievement_catalog.dart';
 
@@ -24,7 +25,7 @@ class AchievementsScreen extends ConsumerWidget {
     final t = Theme.of(context);
     final total = achievementCatalog.length;
 
-    return Scaffold(
+    return AmbientScaffold(
       appBar: AppBar(title: const Text('Achievements')),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
