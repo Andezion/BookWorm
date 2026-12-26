@@ -28,6 +28,8 @@ class ProfileSettings {
   final String? typographyId;
   final String frameId;
 
+  ProfileSettings withAppTheme(String id) => copyWith(appThemeId: id, profileThemeId: () => null);
+
   ProfileSettings copyWith({
     String? username,
     String? Function()? avatarPath,
