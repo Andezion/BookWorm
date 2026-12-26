@@ -11,6 +11,7 @@ import '../../domain/models/book_metadata.dart';
 import '../../domain/services/known_works.dart';
 import '../../domain/services/statistics.dart';
 import '../../shared/widgets.dart';
+import '../../themes/engine/themed_background.dart';
 import 'book_actions.dart';
 import 'library_filter.dart';
 
@@ -42,7 +43,7 @@ class BookDetailScreen extends ConsumerWidget {
     final timeSpent = Duration(seconds: sessions.fold(0, (a, s) => a + s.durationSeconds));
     final repo = ref.read(libraryRepositoryProvider);
 
-    return Scaffold(
+    return AmbientScaffold(
       appBar: AppBar(
         actions: [
           IconButton(
