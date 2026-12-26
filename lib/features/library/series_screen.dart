@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../core/database/app_database.dart';
 import '../../domain/services/statistics.dart';
 import '../../shared/widgets.dart';
+import '../../themes/engine/themed_background.dart';
 import '../achievements/achievement_catalog.dart';
 import 'library_screen.dart';
 
@@ -25,7 +26,7 @@ class SeriesScreen extends ConsumerWidget {
     final related = achievementCatalog.where((a) => known.any((k) => k.key == a.seriesKey)).toList();
     final t = Theme.of(context);
 
-    return Scaffold(
+    return AmbientScaffold(
       appBar: AppBar(title: Text(name)),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
